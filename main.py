@@ -58,6 +58,7 @@ def cli():
 @click.option('--no-analysis', is_flag=True, help='跳过内容分析')
 @click.option('--no-narration', is_flag=True, help='跳过AI旁白生成')
 @click.option('--translate-to', '-t', help='目标翻译语言 (如 EN, DE, FR, ES, IT, JA, KO)')
+@click.option('--translation-service', default='deepl', type=click.Choice(['deepl', 'siliconflow']), help='翻译服务: deepl 或 siliconflow')
 @click.option('--no-voice-cloning', is_flag=True, help='禁用音色克隆，使用默认声音')
 @click.option('--asr-type', default='alibaba', type=click.Choice(['alibaba', 'paraformer']), help='ASR类型: alibaba(在线) 或 paraformer(离线)')
 @click.option('--importance-threshold', type=float, default=0.7, help='重要性阈值(0-1)')
@@ -67,7 +68,7 @@ def cli():
 def process(input_file: Path, output_file: Path, config: Optional[Path], 
            language: str, voice: Optional[str], no_diarization: bool,
            no_transcription: bool, no_analysis: bool, no_narration: bool,
-           translate_to: Optional[str], no_voice_cloning: bool, asr_type: str,
+           translate_to: Optional[str], translation_service: str, no_voice_cloning: bool, asr_type: str,
            importance_threshold: float, output_format: str, 
            save_intermediate: bool, quiet: bool):
     """处理播客文件，生成精华版"""
@@ -114,6 +115,7 @@ def process(input_file: Path, output_file: Path, config: Optional[Path],
         asr_type=asr_type,
         target_language=translate_to.upper() if translate_to else None,
         preserve_original_voices=not no_voice_cloning,
+        translation_service=translation_service,
         output_format=output_format,
         save_intermediate=save_intermediate
     )
@@ -186,13 +188,14 @@ async def _process_with_progress(options: ProcessingOptions,
 @click.option('--config', '-c', type=click.Path(exists=True), help='配置文件路径')
 @click.option('--source-language', '-s', default='zh-CN', help='源语言代码 (默认: zh-CN)')
 @click.option('--voice-cloning/--no-voice-cloning', default=True, help='启用/禁用音色克隆 (默认: 启用)')
+@click.option('--translation-service', default='deepl', type=click.Choice(['deepl', 'siliconflow']), help='翻译服务: deepl 或 siliconflow')
 @click.option('--asr-type', default='alibaba', type=click.Choice(['alibaba', 'paraformer']), help='ASR类型: alibaba(在线) 或 paraformer(离线)')
 @click.option('--importance-threshold', type=float, default=0.7, help='重要性阈值(0-1) (默认: 0.7)')
 @click.option('--save-intermediate', is_flag=True, help='保存中间处理结果')
 @click.option('--quiet', '-q', is_flag=True, help='静默模式')
 def translate(input_file: Path, output_file: Path, target_language: str, config: Optional[Path],
-             source_language: str, voice_cloning: bool, asr_type: str, importance_threshold: float,
-             save_intermediate: bool, quiet: bool):
+             source_language: str, voice_cloning: bool, translation_service: str, asr_type: str, 
+             importance_threshold: float, save_intermediate: bool, quiet: bool):
     """翻译播客到指定语言
     
     将播客内容翻译到目标语言，并使用相似音色进行语音合成。
@@ -234,6 +237,8 @@ def translate(input_file: Path, output_file: Path, target_language: str, config:
         target_language=target_language.upper(),
         preserve_original_voices=voice_cloning,
         min_importance_score=importance_threshold,
+        translation_service=translation_service,
+        asr_type=asr_type,
         output_format='mp3',
         save_intermediate=save_intermediate
     )
@@ -250,10 +255,11 @@ def translate(input_file: Path, output_file: Path, target_language: str, config:
 @click.option('--language', '-l', default='zh-CN', help='语音识别语言代码')
 @click.option('--asr-type', default='alibaba', type=click.Choice(['alibaba', 'paraformer']), help='ASR类型: alibaba(在线) 或 paraformer(离线)')
 @click.option('--translate-to', '-t', help='目标翻译语言 (如 EN, DE, FR, ES, IT, JA, KO)')
+@click.option('--translation-service', default='deepl', type=click.Choice(['deepl', 'siliconflow']), help='翻译服务: deepl 或 siliconflow')
 @click.option('--max-concurrent', type=int, default=2, help='最大并发处理数')
 def batch(input_dir: Path, output_dir: Path, pattern: str, 
          config: Optional[Path], language: str, asr_type: str, 
-         translate_to: Optional[str], max_concurrent: int):
+         translate_to: Optional[str], translation_service: str, max_concurrent: int):
     """批量处理多个播客文件"""
     
     # 查找输入文件
@@ -272,7 +278,8 @@ def batch(input_dir: Path, output_dir: Path, pattern: str,
         language=language,
         asr_type=asr_type,
         enable_translation=bool(translate_to),
-        target_language=translate_to.upper() if translate_to else None
+        target_language=translate_to.upper() if translate_to else None,
+        translation_service=translation_service
     )
     
     # 执行批处理

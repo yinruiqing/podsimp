@@ -470,10 +470,434 @@ class DeepLTranslator:
                 pass
 
 
+class SiliconFlowTranslator:
+    """硅基流动翻译客户端"""
+    
+    # 硅基流动支持的语言代码映射
+    LANGUAGE_CODES = {
+        'zh': 'zh',          # 中文
+        'zh-cn': 'zh', 
+        'zh-hans': 'zh',
+        'zh-tw': 'zh-tw',    # 繁体中文
+        'zh-hant': 'zh-tw',
+        'en': 'en',          # 英语
+        'en-us': 'en',
+        'en-gb': 'en',
+        'de': 'de',          # 德语
+        'fr': 'fr',          # 法语
+        'es': 'es',          # 西班牙语
+        'it': 'it',          # 意大利语
+        'ja': 'ja',          # 日语
+        'ko': 'ko',          # 韩语
+        'pt': 'pt',          # 葡萄牙语
+        'pt-br': 'pt',
+        'ru': 'ru',          # 俄语
+        'nl': 'nl',          # 荷兰语
+        'pl': 'pl',          # 波兰语
+        'sv': 'sv',          # 瑞典语
+        'da': 'da',          # 丹麦语
+        'fi': 'fi',          # 芬兰语
+        'no': 'no',          # 挪威语
+        'cs': 'cs',          # 捷克语
+        'hu': 'hu',          # 匈牙利语
+        'ro': 'ro',          # 罗马尼亚语
+        'sk': 'sk',          # 斯洛伐克语
+        'sl': 'sl',          # 斯洛文尼亚语
+        'bg': 'bg',          # 保加利亚语
+        'et': 'et',          # 爱沙尼亚语
+        'lv': 'lv',          # 拉脱维亚语
+        'lt': 'lt',          # 立陶宛语
+        'el': 'el',          # 希腊语
+        'ar': 'ar',          # 阿拉伯语
+        'he': 'he',          # 希伯来语
+        'th': 'th',          # 泰语
+        'vi': 'vi',          # 越南语
+        'id': 'id',          # 印尼语
+        'ms': 'ms',          # 马来语
+        'hi': 'hi',          # 印地语
+        'tr': 'tr',          # 土耳其语
+        'uk': 'uk',          # 乌克兰语
+    }
+    
+    def __init__(self, config_path: Optional[str] = None):
+        self.config = get_config(config_path)
+        self.siliconflow_config = self.config.siliconflow
+        self.translation_config = self.config.translation
+        
+        # 验证配置
+        self._validate_config()
+        
+        # 初始化HTTP客户端
+        self.client = httpx.AsyncClient(
+            base_url=self.siliconflow_config.base_url,
+            timeout=120.0,
+            headers={
+                "Authorization": f"Bearer {self.siliconflow_config.api_key}",
+                "Content-Type": "application/json"
+            }
+        )
+    
+    def _validate_config(self):
+        """验证配置"""
+        if (not self.siliconflow_config.api_key or 
+            self.siliconflow_config.api_key.startswith("YOUR_")):
+            raise ValueError("硅基流动 API密钥未配置")
+    
+    def _normalize_language_code(self, lang_code: str) -> str:
+        """标准化语言代码"""
+        lang_code = lang_code.lower().strip()
+        return self.LANGUAGE_CODES.get(lang_code, lang_code)
+    
+    def _create_translation_prompt(self, text: str, source_lang: str, target_lang: str) -> str:
+        """创建翻译提示词"""
+        # 语言名称映射
+        lang_names = {
+            'zh': '中文', 'en': '英语', 'de': '德语', 'fr': '法语', 
+            'es': '西班牙语', 'it': '意大利语', 'ja': '日语', 'ko': '韩语',
+            'pt': '葡萄牙语', 'ru': '俄语', 'ar': '阿拉伯语', 'hi': '印地语',
+            'th': '泰语', 'vi': '越南语', 'tr': '土耳其语'
+        }
+        
+        source_name = lang_names.get(source_lang, source_lang.upper())
+        target_name = lang_names.get(target_lang, target_lang.upper())
+        
+        prompt = f"""你是一个专业的翻译专家。请将以下{source_name}文本准确翻译成{target_name}。
+
+翻译要求：
+1. 保持原文的意思和语调
+2. 使用自然、流畅的表达方式
+3. 对于播客内容，保持口语化的特点
+4. 不要添加任何解释或注释
+5. 只返回翻译结果，不要其他内容
+
+原文：
+{text}
+
+翻译："""
+        
+        return prompt
+    
+    async def translate_text(self, text: str, target_language: str, 
+                           source_language: Optional[str] = None) -> str:
+        """
+        翻译单段文本
+        
+        Args:
+            text: 要翻译的文本
+            target_language: 目标语言代码
+            source_language: 源语言代码
+            
+        Returns:
+            翻译后的文本
+        """
+        if not text.strip():
+            return ""
+        
+        # 标准化语言代码
+        target_lang = self._normalize_language_code(target_language)
+        source_lang = self._normalize_language_code(source_language or 'zh')
+        
+        try:
+            # 创建翻译提示词
+            prompt = self._create_translation_prompt(text, source_lang, target_lang)
+            
+            # 构建请求数据
+            request_data = {
+                "model": self.siliconflow_config.model,
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": prompt
+                    }
+                ],
+                "temperature": 0.3,  # 较低的温度以获得更稳定的翻译结果
+                "max_tokens": min(len(text) * 3, 4000),  # 根据原文长度估算
+                "top_p": 0.7,
+                "stream": False
+            }
+            
+            # 调用硅基流动API
+            response = await self.client.post("/v1/chat/completions", json=request_data)
+            response.raise_for_status()
+            
+            result = response.json()
+            
+            if (result.get("choices") and len(result["choices"]) > 0 and
+                result["choices"][0].get("message") and
+                result["choices"][0]["message"].get("content")):
+                
+                translated_text = result["choices"][0]["message"]["content"].strip()
+                
+                # 清理可能的多余内容
+                if translated_text.startswith("翻译："):
+                    translated_text = translated_text[3:].strip()
+                
+                return translated_text
+            else:
+                raise ValueError("硅基流动翻译响应格式错误")
+                
+        except Exception as e:
+            print(f"警告: 硅基流动翻译失败: {e}")
+            return text  # 返回原文
+    
+    async def translate_batch(self, texts: List[str], target_language: str,
+                            source_language: Optional[str] = None) -> List[str]:
+        """
+        批量翻译文本（并发处理）
+        
+        Args:
+            texts: 要翻译的文本列表
+            target_language: 目标语言代码
+            source_language: 源语言代码
+            
+        Returns:
+            翻译后的文本列表
+        """
+        if not texts:
+            return []
+        
+        # 过滤空文本
+        valid_indices = []
+        valid_texts = []
+        for i, text in enumerate(texts):
+            if text.strip():
+                valid_indices.append(i)
+                valid_texts.append(text)
+        
+        if not valid_texts:
+            return [""] * len(texts)
+        
+        try:
+            # 并发翻译，但限制并发数以避免API限制
+            semaphore = asyncio.Semaphore(5)  # 最多5个并发请求
+            
+            async def translate_with_semaphore(text):
+                async with semaphore:
+                    return await self.translate_text(text, target_language, source_language)
+            
+            # 执行并发翻译
+            translation_tasks = [translate_with_semaphore(text) for text in valid_texts]
+            translations = await asyncio.gather(*translation_tasks, return_exceptions=True)
+            
+            # 处理结果，将异常替换为原文
+            final_translations = []
+            for i, result in enumerate(translations):
+                if isinstance(result, Exception):
+                    print(f"警告: 翻译第{i+1}个文本失败: {result}")
+                    final_translations.append(valid_texts[i])  # 返回原文
+                else:
+                    final_translations.append(result)
+            
+            # 重新组装结果（包含空文本位置）
+            result_texts = [""] * len(texts)
+            for i, translation in enumerate(final_translations):
+                result_texts[valid_indices[i]] = translation
+            
+            return result_texts
+            
+        except Exception as e:
+            print(f"警告: 批量翻译失败，尝试逐个翻译: {e}")
+            # 备选方案：逐个翻译
+            translations = []
+            for text in valid_texts:
+                translation = await self.translate_text(text, target_language, source_language)
+                translations.append(translation)
+            
+            # 重新组装结果
+            result_texts = [""] * len(texts)
+            for i, translation in enumerate(translations):
+                result_texts[valid_indices[i]] = translation
+            
+            return result_texts
+    
+    async def translate_transcription(self, transcription: TranscriptionResult,
+                                    target_language: str,
+                                    source_language: Optional[str] = None) -> TranslationResult:
+        """翻译转录结果"""
+        texts_to_translate = [seg.text for seg in transcription.segments]
+        
+        if not texts_to_translate:
+            return TranslationResult([], source_language or "zh", target_language, 0)
+        
+        # 批量翻译
+        translated_texts = await self.translate_batch(
+            texts_to_translate, target_language, source_language
+        )
+        
+        # 构建翻译片段
+        translation_segments = []
+        for i, seg in enumerate(transcription.segments):
+            translation_seg = TranslationSegment(
+                original_text=seg.text,
+                translated_text=translated_texts[i] if i < len(translated_texts) else seg.text,
+                source_language=source_language or transcription.language or "zh",
+                target_language=target_language,
+                speaker_id=seg.speaker_id,
+                start_time=seg.start_time,
+                end_time=seg.end_time
+            )
+            translation_segments.append(translation_seg)
+        
+        return TranslationResult(
+            segments=translation_segments,
+            source_language=source_language or transcription.language or "zh",
+            target_language=target_language,
+            total_segments=len(translation_segments)
+        )
+    
+    async def translate_extracted_segments(self, segments: List[ExtractedSegment],
+                                         target_language: str,
+                                         source_language: Optional[str] = None) -> TranslationResult:
+        """翻译提取的内容片段"""
+        if not segments:
+            return TranslationResult([], source_language or "zh", target_language, 0)
+        
+        # 收集需要翻译的文本
+        texts_to_translate = []
+        for seg in segments:
+            texts_to_translate.append(seg.text)
+            # 添加过渡文本
+            if hasattr(seg, 'transition_before') and seg.transition_before:
+                texts_to_translate.append(seg.transition_before)
+            if hasattr(seg, 'transition_after') and seg.transition_after:
+                texts_to_translate.append(seg.transition_after)
+        
+        # 批量翻译
+        translated_texts = await self.translate_batch(
+            texts_to_translate, target_language, source_language
+        )
+        
+        # 构建翻译片段
+        translation_segments = []
+        text_index = 0
+        
+        for seg in segments:
+            # 主要文本翻译
+            main_translation = translated_texts[text_index] if text_index < len(translated_texts) else seg.text
+            text_index += 1
+            
+            # 过渡文本翻译
+            transition_before_trans = None
+            transition_after_trans = None
+            
+            if hasattr(seg, 'transition_before') and seg.transition_before:
+                transition_before_trans = translated_texts[text_index] if text_index < len(translated_texts) else seg.transition_before
+                text_index += 1
+            
+            if hasattr(seg, 'transition_after') and seg.transition_after:
+                transition_after_trans = translated_texts[text_index] if text_index < len(translated_texts) else seg.transition_after
+                text_index += 1
+            
+            # 创建翻译片段
+            translation_seg = TranslationSegment(
+                original_text=seg.text,
+                translated_text=main_translation,
+                source_language=source_language or "zh",
+                target_language=target_language,
+                segment_id=seg.segment_id,
+                speaker_id=seg.speaker_id,
+                start_time=seg.start_time,
+                end_time=seg.end_time
+            )
+            
+            # 添加过渡文本信息到元数据
+            translation_seg.metadata = {}
+            if transition_before_trans:
+                translation_seg.metadata['transition_before'] = transition_before_trans
+            if transition_after_trans:
+                translation_seg.metadata['transition_after'] = transition_after_trans
+            
+            translation_segments.append(translation_seg)
+        
+        return TranslationResult(
+            segments=translation_segments,
+            source_language=source_language or "zh",
+            target_language=target_language,
+            total_segments=len(translation_segments)
+        )
+    
+    async def close(self):
+        """关闭HTTP客户端"""
+        await self.client.aclose()
+    
+    def __del__(self):
+        """析构函数"""
+        if hasattr(self, 'client'):
+            try:
+                asyncio.create_task(self.client.aclose())
+            except:
+                pass
+
+
+class TranslationManager:
+    """翻译管理器 - 统一管理不同的翻译服务"""
+    
+    def __init__(self, config_path: Optional[str] = None, service: str = "deepl"):
+        """
+        初始化翻译管理器
+        
+        Args:
+            config_path: 配置文件路径
+            service: 翻译服务类型 ("deepl" 或 "siliconflow")
+        """
+        self.config = get_config(config_path)
+        self.service = service.lower()
+        self.translator = None
+        
+        # 初始化翻译器
+        self._initialize_translator()
+    
+    def _initialize_translator(self):
+        """初始化翻译器"""
+        if self.service == "siliconflow":
+            self.translator = SiliconFlowTranslator()
+        elif self.service == "deepl":
+            self.translator = DeepLTranslator()
+        else:
+            raise ValueError(f"不支持的翻译服务: {self.service}. 支持: 'deepl', 'siliconflow'")
+    
+    async def translate_text(self, text: str, target_language: str, 
+                           source_language: Optional[str] = None) -> str:
+        """翻译文本"""
+        return await self.translator.translate_text(text, target_language, source_language)
+    
+    async def translate_batch(self, texts: List[str], target_language: str,
+                            source_language: Optional[str] = None) -> List[str]:
+        """批量翻译文本"""
+        return await self.translator.translate_batch(texts, target_language, source_language)
+    
+    async def translate_transcription(self, transcription: TranscriptionResult,
+                                    target_language: str,
+                                    source_language: Optional[str] = None) -> TranslationResult:
+        """翻译转录结果"""
+        return await self.translator.translate_transcription(transcription, target_language, source_language)
+    
+    async def translate_extracted_segments(self, segments: List[ExtractedSegment],
+                                         target_language: str,
+                                         source_language: Optional[str] = None) -> TranslationResult:
+        """翻译提取的内容片段"""
+        return await self.translator.translate_extracted_segments(segments, target_language, source_language)
+    
+    def get_service_info(self) -> Dict:
+        """获取翻译服务信息"""
+        return {
+            "service": self.service,
+            "online": True,
+            "supports_batch": True,
+            "model": getattr(self.translator, 'siliconflow_config', {}).get('model', 'N/A') if self.service == "siliconflow" else "DeepL"
+        }
+    
+    async def close(self):
+        """关闭翻译器"""
+        if self.translator:
+            await self.translator.close()
+
+
 async def translate_podcast_content(transcription: TranscriptionResult,
                                   target_language: str,
                                   source_language: Optional[str] = None,
-                                  config_path: Optional[str] = None) -> TranslationResult:
+                                  config_path: Optional[str] = None,
+                                  service: str = "deepl") -> TranslationResult:
     """
     便捷函数：翻译播客内容
     
@@ -482,11 +906,12 @@ async def translate_podcast_content(transcription: TranscriptionResult,
         target_language: 目标语言
         source_language: 源语言
         config_path: 配置文件路径
+        service: 翻译服务类型 ("deepl" 或 "siliconflow")
         
     Returns:
         翻译结果
     """
-    translator = DeepLTranslator(config_path)
+    translator = TranslationManager(config_path, service)
     
     try:
         result = await translator.translate_transcription(
@@ -500,7 +925,8 @@ async def translate_podcast_content(transcription: TranscriptionResult,
 async def translate_extracted_content(segments: List[ExtractedSegment],
                                     target_language: str,
                                     source_language: Optional[str] = None,
-                                    config_path: Optional[str] = None) -> TranslationResult:
+                                    config_path: Optional[str] = None,
+                                    service: str = "deepl") -> TranslationResult:
     """
     便捷函数：翻译提取的内容片段
     
@@ -509,11 +935,12 @@ async def translate_extracted_content(segments: List[ExtractedSegment],
         target_language: 目标语言
         source_language: 源语言
         config_path: 配置文件路径
+        service: 翻译服务类型 ("deepl" 或 "siliconflow")
         
     Returns:
         翻译结果
     """
-    translator = DeepLTranslator(config_path)
+    translator = TranslationManager(config_path, service)
     
     try:
         result = await translator.translate_extracted_segments(
@@ -522,3 +949,17 @@ async def translate_extracted_content(segments: List[ExtractedSegment],
         return result
     finally:
         await translator.close()
+
+
+def create_translation_client(service: str = "deepl", config_path: Optional[str] = None) -> TranslationManager:
+    """
+    便捷函数：创建翻译客户端
+    
+    Args:
+        service: 翻译服务类型 ("deepl" 或 "siliconflow")
+        config_path: 配置文件路径
+        
+    Returns:
+        翻译管理器实例
+    """
+    return TranslationManager(config_path, service)

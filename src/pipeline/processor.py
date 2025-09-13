@@ -16,7 +16,7 @@ from ..audio_processing.diarization import SpeakerDiarizer, analyze_speakers_in_
 from ..audio_processing.transcription import AlibabaCloudASR, transcribe_with_speakers, ASRManager
 from ..content_analysis.llm_analyzer import SiliconFlowLLMAnalyzer, analyze_podcast_content
 from ..content_analysis.segment_extractor import ContentSegmentExtractor, extract_podcast_highlights
-from ..content_analysis.translator import DeepLTranslator, translate_extracted_content
+from ..content_analysis.translator import TranslationManager, translate_extracted_content
 from ..audio_processing.voice_cloning import VoiceCloningManager, create_voice_mapping_for_translation
 from ..pipeline.assembler import PodcastAssembler, assemble_podcast_highlights
 
@@ -46,6 +46,7 @@ class ProcessingOptions:
     # 翻译相关配置
     target_language: Optional[str] = None  # 目标翻译语言
     preserve_original_voices: bool = True  # 是否保持原始音色
+    translation_service: str = "deepl"  # 翻译服务类型：deepl 或 siliconflow
     
     # 输出格式
     output_format: str = "mp3"
@@ -195,7 +196,8 @@ class PodcastProcessor:
             if options.enable_translation and options.target_language and extraction_result:
                 self._update_progress("translation", 0.0, "开始翻译内容...")
                 translation_result = await self._perform_translation(
-                    extraction_result, options.target_language, options.language
+                    extraction_result, options.target_language, options.language,
+                    options.translation_service
                 )
                 intermediate_results["translation"] = translation_result.to_dict()
                 self._update_progress("translation", 1.0, 
@@ -387,9 +389,10 @@ class PodcastProcessor:
         return stats
     
     async def _perform_translation(self, extraction_result, target_language: str, 
-                                 source_language: str = "zh-CN"):
+                                 source_language: str = "zh-CN",
+                                 translation_service: str = "deepl"):
         """执行内容翻译"""
-        translator = DeepLTranslator(self.config_path)
+        translator = TranslationManager(self.config_path, translation_service)
         try:
             return await translator.translate_extracted_segments(
                 extraction_result.extracted_segments, 
@@ -460,6 +463,7 @@ class PodcastProcessor:
                 asr_type=base_options.asr_type,
                 target_language=base_options.target_language,
                 preserve_original_voices=base_options.preserve_original_voices,
+                translation_service=base_options.translation_service,
                 output_format=base_options.output_format,
                 save_intermediate=base_options.save_intermediate
             )

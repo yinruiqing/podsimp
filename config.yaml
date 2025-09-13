@@ -56,6 +56,7 @@ output:
 
 # 翻译参数
 translation:
+  service: "deepl"  # 翻译服务类型: deepl 或 siliconflow
   enable_voice_cloning: true  # 是否启用音色克隆
   voice_similarity_threshold: 0.8  # 音色相似度阈值
   chunk_size: 1000  # 翻译块大小（字符）

@@ -70,9 +70,11 @@ cp .env.example .env
 - **阿里云语音识别**: access_key_id, access_key_secret, app_key (如使用在线ASR)
 - **FishAudio TTS**: api_key
 - **硅基流动大模型**: api_key
-- **DeepL翻译**: api_key (如使用翻译功能)
+- **DeepL翻译**: api_key (如使用DeepL翻译功能)
 
-**注意**: 如果只使用Paraformer离线ASR，则不需要阿里云配置。
+**注意**: 
+- 如果只使用Paraformer离线ASR，则不需要阿里云配置
+- 如果使用硅基流动翻译，则可以不配置DeepL API
 
 ## 使用方法
 
@@ -98,8 +100,14 @@ python main.py process input.mp3 output.mp3 \
     --asr-type paraformer \
     --language zh-CN
 
-# 翻译播客到英语
+# 翻译播客到英语（使用DeepL）
 python main.py translate input.mp3 output.mp3 EN \
+    --asr-type paraformer \
+    --voice-cloning
+
+# 翻译播客到英语（使用硅基流动）
+python main.py translate input.mp3 output.mp3 EN \
+    --translation-service siliconflow \
     --asr-type paraformer \
     --voice-cloning
 ```
@@ -131,6 +139,7 @@ python main.py info audio_file.mp3
 - `--voice, -v`: TTS声音ID
 - `--importance-threshold`: 重要性阈值 (0-1, 默认: 0.7)
 - `--translate-to, -t`: 目标翻译语言 (如 EN, DE, FR, ES 等)
+- `--translation-service`: 翻译服务类型，deepl 或 siliconflow (默认: deepl)
 - `--no-voice-cloning`: 禁用音色克隆，使用默认声音
 - `--no-diarization`: 跳过说话人分离
 - `--no-transcription`: 跳过语音识别  

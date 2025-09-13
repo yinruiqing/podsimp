@@ -122,8 +122,8 @@ API services require configuration in `config.yaml`:
 
 - **Alibaba Cloud**: `access_key_id`, `access_key_secret`, `app_key` for online speech recognition (optional if using Paraformer)
 - **FishAudio**: `api_key` for TTS synthesis  
-- **SiliconFlow**: `api_key` for LLM content analysis
-- **DeepL**: `api_key` for translation (optional)
+- **SiliconFlow**: `api_key` for LLM content analysis and translation (when using SiliconFlow as translation service)
+- **DeepL**: `api_key` for translation (optional, when using DeepL as translation service)
 
 ## Testing Framework
 
@@ -139,7 +139,10 @@ Uses pytest with coverage reporting:
 ## Translation Feature
 
 ### Overview
-The translation feature allows converting podcast content to different languages while preserving the original speakers' voice characteristics using AI voice cloning.
+The translation feature allows converting podcast content to different languages while preserving the original speakers' voice characteristics using AI voice cloning. Two translation services are supported:
+
+1. **DeepL API** - Professional translation service with high accuracy
+2. **SiliconFlow LLM** - AI-powered translation using large language models
 
 ### Supported Languages
 - **English** (EN) - Primary target language
@@ -158,12 +161,17 @@ The translation feature allows converting podcast content to different languages
 ### Usage Examples
 
 ```bash
-# Basic translation command
+# Basic translation command (using DeepL)
 python main.py translate podcast.mp3 english_version.mp3 EN
+
+# Translation using SiliconFlow
+python main.py translate podcast.mp3 english_version.mp3 EN \
+  --translation-service siliconflow
 
 # Translation with custom options
 python main.py translate podcast.mp3 output.mp3 EN \
   --source-language zh-CN \
+  --translation-service siliconflow \
   --importance-threshold 0.8 \
   --no-voice-cloning \
   --save-intermediate
@@ -171,18 +179,26 @@ python main.py translate podcast.mp3 output.mp3 EN \
 # Process with translation (alternative syntax)
 python main.py process podcast.mp3 output.mp3 \
   --translate-to EN \
+  --translation-service siliconflow \
   --no-voice-cloning
 
 # Batch translation (processes all files to English)
 python main.py batch input_dir/ output_dir/ \
-  --translate-to EN
+  --translate-to EN \
+  --translation-service siliconflow
 ```
 
 ### Configuration
 Translation requires API keys in `config.yaml`:
-- **DeepL API** for text translation
+- **DeepL API** for text translation (when using DeepL service)
+- **SiliconFlow API** for LLM-based translation (when using SiliconFlow service) and content analysis
 - **FishAudio API** for speech synthesis
-- **SiliconFlow API** for content analysis (existing requirement)
+
+You can choose translation service in config.yaml:
+```yaml
+translation:
+  service: "siliconflow"  # or "deepl"
+```
 
 ### Voice Cloning
 - Analyzes pitch, spectral characteristics, gender, and speech patterns
