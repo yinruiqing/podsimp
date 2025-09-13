@@ -1,0 +1,79 @@
+# PodSimp Configuration File
+# 播客音频处理工具配置
+
+# 阿里云语音识别配置
+alibaba_cloud:
+  access_key_id: "YOUR_ACCESS_KEY_ID"
+  access_key_secret: "YOUR_ACCESS_KEY_SECRET"
+  region: "cn-shanghai"
+  app_key: "YOUR_APP_KEY"
+  
+# FishAudio TTS配置
+fishaudio:
+  api_key: "YOUR_FISHAUDIO_API_KEY"
+  base_url: "https://api.fish.audio"
+  voice_id: "default"
+  
+# 硅基流动大模型配置
+siliconflow:
+  api_key: "YOUR_SILICONFLOW_API_KEY"
+  base_url: "https://api.siliconflow.cn"
+  model: "deepseek-chat"
+
+# DeepL翻译配置
+deepl:
+  api_key: "YOUR_DEEPL_API_KEY"
+  base_url: "https://api-free.deepl.com"  # 免费版API地址，付费版使用 https://api.deepl.com
+  formality: "default"  # default, more, less, prefer_more, prefer_less
+  preserve_formatting: true
+
+# 音频处理参数
+audio:
+  sample_rate: 16000
+  chunk_length_s: 30
+  min_segment_duration: 5.0  # 最小片段时长（秒）
+  max_segment_duration: 300.0  # 最大片段时长（秒）
+  
+# Speaker Diarization 参数
+diarization:
+  min_speakers: 1
+  max_speakers: 10
+  embedding_model: "wespeaker/voxceleb_resnet34_LM"
+  clustering_threshold: 0.7
+
+# 内容分析参数
+content_analysis:
+  importance_threshold: 0.7  # 重要性阈值
+  context_window: 50  # 上下文窗口大小
+  overlap_ratio: 0.2  # 片段重叠比例
+
+# 输出参数
+output:
+  format: "mp3"
+  bitrate: "192k"
+  fade_duration: 1.0  # 淡入淡出时长（秒）
+  silence_duration: 0.5  # 片段间静音时长（秒）
+
+# 翻译参数
+translation:
+  enable_voice_cloning: true  # 是否启用音色克隆
+  voice_similarity_threshold: 0.8  # 音色相似度阈值
+  chunk_size: 1000  # 翻译块大小（字符）
+  preserve_speaker_mapping: true  # 保持说话人映射
+  supported_languages:  # 支持的目标语言
+    - "EN"    # 英语
+    - "DE"    # 德语
+    - "FR"    # 法语
+    - "ES"    # 西班牙语
+    - "IT"    # 意大利语
+    - "JA"    # 日语
+    - "KO"    # 韩语
+    - "PT"    # 葡萄牙语
+    - "RU"    # 俄语
+
+# 日志配置
+logging:
+  level: "INFO"
+  file: "logs/podsimp.log"
+  max_size: "10MB"
+  backup_count: 5
