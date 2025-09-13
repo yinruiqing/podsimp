@@ -5,10 +5,11 @@ PodSimp 是一个智能播客处理工具，能够从播客音频中自动提取
 ## 功能特色
 
 - **智能说话人分离**: 使用 pyannote-audio 识别不同说话人
-- **高精度语音识别**: 集成阿里云语音识别服务
+- **多种语音识别**: 支持阿里云在线ASR和Paraformer离线ASR
 - **AI内容分析**: 使用硅基流动大模型分析内容重要性
 - **智能片段提取**: 基于重要性评分提取关键内容
 - **AI语音合成**: 使用 FishAudio TTS 生成过渡旁白
+- **多语言翻译**: 支持DeepL翻译与音色克隆的跨语言处理
 - **智能音频组装**: 无缝拼接关键片段与合成旁白
 
 ## 技术架构
@@ -17,9 +18,10 @@ PodSimp 是一个智能播客处理工具，能够从播客音频中自动提取
 
 - **音频处理**: librosa、pydub 进行音频加载、处理和保存
 - **说话人分离**: pyannote-audio 实现多说话人识别
-- **语音识别**: 阿里云语音识别 API
+- **语音识别**: 阿里云语音识别 API / ModelScope Paraformer 离线模型
 - **内容分析**: 硅基流动大模型 API
 - **语音合成**: FishAudio TTS API
+- **多语言翻译**: DeepL 翻译 API
 - **命令行界面**: Click + Rich 提供友好的用户体验
 
 ### 处理流程
@@ -65,9 +67,12 @@ cp .env.example .env
 
 需要配置以下服务的API密钥：
 
-- **阿里云语音识别**: access_key_id, access_key_secret, app_key
+- **阿里云语音识别**: access_key_id, access_key_secret, app_key (如使用在线ASR)
 - **FishAudio TTS**: api_key
 - **硅基流动大模型**: api_key
+- **DeepL翻译**: api_key (如使用翻译功能)
+
+**注意**: 如果只使用Paraformer离线ASR，则不需要阿里云配置。
 
 ## 使用方法
 
@@ -81,11 +86,22 @@ python main.py process input.mp3 output.mp3
 ### 高级选项
 
 ```bash
+# 使用在线ASR处理
 python main.py process input.mp3 output.mp3 \
     --language zh-CN \
     --voice narrator_female \
     --importance-threshold 0.8 \
     --save-intermediate
+
+# 使用离线Paraformer ASR处理
+python main.py process input.mp3 output.mp3 \
+    --asr-type paraformer \
+    --language zh-CN
+
+# 翻译播客到英语
+python main.py translate input.mp3 output.mp3 EN \
+    --asr-type paraformer \
+    --voice-cloning
 ```
 
 ### 批量处理
@@ -111,8 +127,11 @@ python main.py info audio_file.mp3
 ## 参数说明
 
 - `--language, -l`: 语音识别语言代码 (默认: zh-CN)
+- `--asr-type`: ASR类型，alibaba(在线) 或 paraformer(离线) (默认: alibaba)
 - `--voice, -v`: TTS声音ID
 - `--importance-threshold`: 重要性阈值 (0-1, 默认: 0.7)
+- `--translate-to, -t`: 目标翻译语言 (如 EN, DE, FR, ES 等)
+- `--no-voice-cloning`: 禁用音色克隆，使用默认声音
 - `--no-diarization`: 跳过说话人分离
 - `--no-transcription`: 跳过语音识别  
 - `--no-analysis`: 跳过内容分析
@@ -139,6 +158,10 @@ fishaudio:
 siliconflow:
   api_key: "your_api_key"
   model: "deepseek-chat"
+
+deepl:
+  api_key: "your_api_key"
+  base_url: "https://api-free.deepl.com"
 
 # 音频处理参数
 audio:
@@ -187,11 +210,13 @@ podsimp/
 ├── src/
 │   ├── audio_processing/        # 音频处理模块
 │   │   ├── diarization.py      # 说话人分离
-│   │   ├── transcription.py    # 语音识别
-│   │   └── synthesis.py        # 语音合成
+│   │   ├── transcription.py    # 语音识别(阿里云/Paraformer)
+│   │   ├── synthesis.py        # 语音合成
+│   │   └── voice_cloning.py    # 音色克隆
 │   ├── content_analysis/       # 内容分析模块
 │   │   ├── llm_analyzer.py     # 大模型分析
-│   │   └── segment_extractor.py # 片段提取
+│   │   ├── segment_extractor.py # 片段提取
+│   │   └── translator.py       # 翻译功能
 │   ├── pipeline/               # 处理管道
 │   │   ├── processor.py        # 主处理器
 │   │   └── assembler.py        # 音频组装
